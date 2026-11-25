@@ -427,16 +427,16 @@ void main() {
                 final bgs = <String>[];
                 for (final st in ['', 'hover-', 'active-']) {
                   final bg = _hex(
-                    comp['--sg-btn-$token-${st}bg']!.replaceAll(
-                      RegExp(r'[^\d ]'),
-                      ' ',
-                    ).trim().replaceAll(RegExp(r'\s+'), ' '),
+                    comp['--sg-btn-$token-${st}bg']!
+                        .replaceAll(RegExp(r'[^\d ]'), ' ')
+                        .trim()
+                        .replaceAll(RegExp(r'\s+'), ' '),
                   );
                   final fg = _hex(
-                    comp['--sg-btn-$token-${st}fg']!.replaceAll(
-                      RegExp(r'[^\d ]'),
-                      ' ',
-                    ).trim().replaceAll(RegExp(r'\s+'), ' '),
+                    comp['--sg-btn-$token-${st}fg']!
+                        .replaceAll(RegExp(r'[^\d ]'), ' ')
+                        .trim()
+                        .replaceAll(RegExp(r'\s+'), ' '),
                   );
                   bgs.add(bg);
                   final why =
