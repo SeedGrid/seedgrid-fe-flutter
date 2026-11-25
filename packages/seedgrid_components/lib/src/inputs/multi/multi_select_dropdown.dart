@@ -31,7 +31,10 @@ class SgMultiSelectColors {
       muted = _tok(t, ['--muted'], t.mutedSurface),
       mutedForeground = _tok(t, ['--muted-foreground'], t.muted),
       primary = tokenChain(t, ['--primary-fill', '--primary']),
-      primaryForeground = tokenChain(t, ['--primary-fill-foreground', '--primary-foreground']),
+      primaryForeground = tokenChain(t, [
+        '--primary-fill-foreground',
+        '--primary-foreground',
+      ]),
       destructive = _tok(t, ['--destructive'], t.error600),
       inputBg = t.inputBg,
       inputFg = t.inputFg,

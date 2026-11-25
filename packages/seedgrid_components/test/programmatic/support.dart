@@ -81,8 +81,12 @@ abstract class Rules {
   bool ignoreEmitted(Map<String, dynamic> s) => false;
 
   /// Valor esperado no formulario (default: o do React).
-  Object? form(Map<String, dynamic> s, Object? reactForm, Object? raw, bool typedAny) =>
-      reactForm;
+  Object? form(
+    Map<String, dynamic> s,
+    Object? reactForm,
+    Object? raw,
+    bool typedAny,
+  ) => reactForm;
 }
 
 class StrictRules extends Rules {

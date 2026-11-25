@@ -144,6 +144,7 @@ class SgCalendar extends StatefulWidget implements SgCalendarProps {
   final bool showTodayShortcut;
   @override
   final Widget? cardTitle;
+
   /// Arrasto do card: null = automatico (>= 640px), true = sempre, false = nunca. Tem prioridade sobre `cardProps.draggable`.
   @override
   final bool? draggable;

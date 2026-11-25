@@ -289,7 +289,8 @@ class _SgCardState extends State<SgCard> {
           scrollable != null && scrollable.axisDirection == AxisDirection.down
           ? scrollable.position.pixels
           : 0.0;
-      final off = rect.right <= 0 ||
+      final off =
+          rect.right <= 0 ||
           rect.left >= screen.width ||
           rect.bottom + scrolled <= 0;
       if (!off) {

@@ -12,42 +12,43 @@ Widget host(Widget child) => MaterialApp(
 final spinner = find.byType(CircularProgressIndicator);
 
 void main() {
-  testWidgets('Future do onClick liga loading, ignora cliques e volta ao normal', (
-    t,
-  ) async {
-    final c = Completer<void>();
-    var calls = 0;
-    await t.pumpWidget(
-      host(
-        SgButton(
-          label: const Text('Go'),
-          onClick: () {
-            calls++;
-            return c.future;
-          },
+  testWidgets(
+    'Future do onClick liga loading, ignora cliques e volta ao normal',
+    (t) async {
+      final c = Completer<void>();
+      var calls = 0;
+      await t.pumpWidget(
+        host(
+          SgButton(
+            label: const Text('Go'),
+            onClick: () {
+              calls++;
+              return c.future;
+            },
+          ),
         ),
-      ),
-    );
-    expect(spinner, findsNothing);
+      );
+      expect(spinner, findsNothing);
 
-    await t.tap(find.text('Go'));
-    await t.pump();
-    expect(calls, 1);
-    expect(spinner, findsOneWidget, reason: 'loading durante o Future');
+      await t.tap(find.text('Go'));
+      await t.pump();
+      expect(calls, 1);
+      expect(spinner, findsOneWidget, reason: 'loading durante o Future');
 
-    await t.tap(find.text('Go'));
-    await t.pump();
-    expect(calls, 1, reason: 'clique ignorado durante o loading');
+      await t.tap(find.text('Go'));
+      await t.pump();
+      expect(calls, 1, reason: 'clique ignorado durante o loading');
 
-    c.complete();
-    await t.pump();
-    await t.pump();
-    expect(spinner, findsNothing);
+      c.complete();
+      await t.pump();
+      await t.pump();
+      expect(spinner, findsNothing);
 
-    await t.tap(find.text('Go'));
-    await t.pump();
-    expect(calls, 2, reason: 'volta a aceitar cliques');
-  });
+      await t.tap(find.text('Go'));
+      await t.pump();
+      expect(calls, 2, reason: 'volta a aceitar cliques');
+    },
+  );
 
   testWidgets('Future que falha sai do loading e o erro nao e engolido', (
     t,
@@ -71,44 +72,49 @@ void main() {
     expect(errors.single, isA<StateError>());
   });
 
-  testWidgets('VoidCallback segue sem loading; loading manual vence; enabled false nao dispara', (
-    t,
-  ) async {
-    var calls = 0;
-    await t.pumpWidget(
-      host(SgButton(label: const Text('Sync'), onClick: () => calls++)),
-    );
-    await t.tap(find.text('Sync'));
-    await t.pump();
-    expect(calls, 1);
-    expect(spinner, findsNothing);
+  testWidgets(
+    'VoidCallback segue sem loading; loading manual vence; enabled false nao dispara',
+    (t) async {
+      var calls = 0;
+      await t.pumpWidget(
+        host(SgButton(label: const Text('Sync'), onClick: () => calls++)),
+      );
+      await t.tap(find.text('Sync'));
+      await t.pump();
+      expect(calls, 1);
+      expect(spinner, findsNothing);
 
-    var manual = 0;
-    await t.pumpWidget(
-      host(
-        SgButton(
-          label: const Text('Manual'),
-          loading: true,
-          onClick: () {
-            manual++;
-            return Completer<void>().future;
-          },
+      var manual = 0;
+      await t.pumpWidget(
+        host(
+          SgButton(
+            label: const Text('Manual'),
+            loading: true,
+            onClick: () {
+              manual++;
+              return Completer<void>().future;
+            },
+          ),
         ),
-      ),
-    );
-    expect(spinner, findsOneWidget);
-    await t.tap(find.text('Manual'), warnIfMissed: false);
-    await t.pump();
-    expect(manual, 0);
+      );
+      expect(spinner, findsOneWidget);
+      await t.tap(find.text('Manual'), warnIfMissed: false);
+      await t.pump();
+      expect(manual, 0);
 
-    var off = 0;
-    await t.pumpWidget(
-      host(
-        SgButton(label: const Text('Off'), enabled: false, onClick: () => off++),
-      ),
-    );
-    await t.tap(find.text('Off'), warnIfMissed: false);
-    await t.pump();
-    expect(off, 0);
-  });
+      var off = 0;
+      await t.pumpWidget(
+        host(
+          SgButton(
+            label: const Text('Off'),
+            enabled: false,
+            onClick: () => off++,
+          ),
+        ),
+      );
+      await t.tap(find.text('Off'), warnIfMissed: false);
+      await t.pump();
+      expect(off, 0);
+    },
+  );
 }

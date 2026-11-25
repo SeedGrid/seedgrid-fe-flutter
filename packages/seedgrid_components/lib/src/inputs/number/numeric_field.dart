@@ -327,11 +327,15 @@ class NumericFieldState extends State<NumericField>
     }
     if (c.minValue != null && number < c.minValue!) {
       return c.minValueMessage ??
-          t(i18n, 'components.inputs.number.min', {'min': _num(c.minValue!, c.decimalSep)});
+          t(i18n, 'components.inputs.number.min', {
+            'min': _num(c.minValue!, c.decimalSep),
+          });
     }
     if (c.maxValue != null && number > c.maxValue!) {
       return c.maxValueMessage ??
-          t(i18n, 'components.inputs.number.max', {'max': _num(c.maxValue!, c.decimalSep)});
+          t(i18n, 'components.inputs.number.max', {
+            'max': _num(c.maxValue!, c.decimalSep),
+          });
     }
     if (c.validation != null) {
       return c.validation!(number);
