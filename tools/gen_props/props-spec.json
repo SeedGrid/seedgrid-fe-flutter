@@ -1637,7 +1637,7 @@
    "kind": "component",
    "file": "inputs/SgCameraCapture.tsx",
    "category": "input",
-   "description": "Pré-visualização da câmera com guia de enquadramento (oval ou retângulo), alternância entre frontal e traseira e captura que devolve a imagem ao pai. Mostra os estados sem permissão e sem câmera. Não envia nada ao servidor.",
+   "description": "Pré-visualização da câmera com guia de enquadramento (oval ou retângulo), alternância entre frontal e traseira e zoom digital opcional antes da foto e captura que devolve a imagem ao pai. Mostra os estados sem permissão e sem câmera. Não envia nada ao servidor.",
    "props": [
     {
      "name": "allowSwitch",
@@ -1761,9 +1761,19 @@
       "medium",
       "high"
      ],
-     "doc": "Resolução pedida: `low` (640x480), `medium` (1280x720, padrão) ou `high` (1920x1080).",
-     "description": "Resolução pedida (640x480, 1280x720, 1920x1080).",
+     "doc": "Resolução pedida: `low` (640x480), `medium` (1280x720) ou `high` (1920x1080). Padrão `medium`; `high` com `zoomable`.",
+     "description": "Resolução pedida (640x480, 1280x720, 1920x1080). Com zoomable, o padrão passa a ser high.",
      "default": "medium",
+     "semanticRole": "appearance"
+    },
+    {
+     "name": "zoomable",
+     "optional": true,
+     "ts": "boolean | undefined",
+     "alias": null,
+     "doc": "Zoom digital de 1x a 4x antes de capturar (controle deslizante e pinça no toque). A foto sai com o zoom aplicado. Padrão `false`.",
+     "description": "Zoom digital de 1x a 4x antes de capturar (controle deslizante e pinça no toque); a foto sai com o zoom aplicado.",
+     "default": false,
      "semanticRole": "appearance"
     }
    ]

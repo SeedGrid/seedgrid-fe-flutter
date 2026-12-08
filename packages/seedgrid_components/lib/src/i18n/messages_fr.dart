@@ -146,6 +146,7 @@ const Map<String, String> componentsMessagesFr = <String, String>{
       'Aucune caméra trouvée sur cet appareil.',
   'components.inputs.camera.failed': 'Impossible d\'ouvrir la caméra.',
   'components.inputs.camera.retry': 'Réessayer',
+  'components.inputs.camera.zoom': 'Zoom',
   'components.inputs.birthdate.required':
       'Veuillez renseigner votre date de naissance.',
   'components.validators.password.empty':

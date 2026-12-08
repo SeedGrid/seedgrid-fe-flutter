@@ -1,0 +1,26 @@
+{
+ "Com zoomable, ajuste de 1x a 4x pelo controle (ou pinça no toque) antes de capturar; a foto sai com o zoom aplicado. Vale para a foto.": [
+  "With zoomable, adjust from 1x to 4x with the slider (or pinch on touch) before capturing; the photo comes out zoomed. It applies to the photo.",
+  "Com zoomable, ajuste de 1x a 4x pelo controlo (ou pinça no toque) antes de capturar; a fotografia sai com o zoom aplicado. Aplica-se à fotografia.",
+  "Con zoomable, ajuste de 1x a 4x con el control (o pellizco en pantalla táctil) antes de capturar; la foto sale con el zoom aplicado. Se aplica a la foto.",
+  "Avec zoomable, réglez de 1x à 4x avec le curseur (ou en pinçant sur écran tactile) avant la capture ; la photo sort avec le zoom appliqué. Cela s'applique à la photo."
+ ],
+ "Zoom": [
+  "Zoom",
+  "Zoom",
+  "Zoom",
+  "Zoom"
+ ],
+ "Resolução pedida (640x480, 1280x720, 1920x1080). Com zoomable, o padrão passa a ser high.": [
+  "Requested resolution (640x480, 1280x720, 1920x1080). With zoomable, the default becomes high.",
+  "Resolução pedida (640x480, 1280x720, 1920x1080). Com zoomable, a predefinição passa a ser high.",
+  "Resolución solicitada (640x480, 1280x720, 1920x1080). Con zoomable, el valor predeterminado pasa a ser high.",
+  "Résolution demandée (640x480, 1280x720, 1920x1080). Avec zoomable, la valeur par défaut devient high."
+ ],
+ "Zoom digital de 1x a 4x antes de capturar (controle deslizante e pinça no toque); a foto sai com o zoom aplicado.": [
+  "Digital zoom from 1x to 4x before capturing (slider and pinch on touch); the photo comes out zoomed.",
+  "Zoom digital de 1x a 4x antes de capturar (controlo deslizante e pinça no toque); a fotografia sai com o zoom aplicado.",
+  "Zoom digital de 1x a 4x antes de capturar (control deslizante y pellizco en pantalla táctil); la foto sale con el zoom aplicado.",
+  "Zoom numérique de 1x à 4x avant la capture (curseur et pincement sur écran tactile) ; la photo sort avec le zoom appliqué."
+ ]
+}

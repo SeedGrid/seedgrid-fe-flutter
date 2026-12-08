@@ -1,11 +1,11 @@
 {
  "versaoReact": "2026.7.1",
  "contagem": {
-  "pt-BR": 289,
-  "pt-PT": 289,
-  "en-US": 289,
-  "es": 289,
-  "fr": 289
+  "pt-BR": 290,
+  "pt-PT": 290,
+  "en-US": 290,
+  "es": 290,
+  "fr": 290
  },
  "locales": {
   "pt-BR": {
@@ -116,6 +116,7 @@
     "components.inputs.camera.noCamera": "Nenhuma câmera encontrada neste dispositivo.",
     "components.inputs.camera.failed": "Não foi possível abrir a câmera.",
     "components.inputs.camera.retry": "Tentar novamente",
+    "components.inputs.camera.zoom": "Zoom",
     "components.inputs.birthdate.required": "Informe a data de nascimento.",
     "components.validators.password.empty": "Senha não pode ser vazia.",
     "components.validators.password.minSize": "mínimo de {min} caracteres",
@@ -919,6 +920,7 @@
     "components.inputs.camera.noCamera": "Nenhuma câmara encontrada neste dispositivo.",
     "components.inputs.camera.failed": "Não foi possível abrir a câmara.",
     "components.inputs.camera.retry": "Tentar novamente",
+    "components.inputs.camera.zoom": "Zoom",
     "components.inputs.birthdate.required": "Informe a data de nascimento.",
     "components.validators.password.empty": "Senha não pode ser vazia.",
     "components.validators.password.minSize": "mínimo de {min} caracteres",
@@ -1722,6 +1724,7 @@
     "components.inputs.camera.noCamera": "No camera found on this device.",
     "components.inputs.camera.failed": "Could not open the camera.",
     "components.inputs.camera.retry": "Try again",
+    "components.inputs.camera.zoom": "Zoom",
     "components.inputs.birthdate.required": "Please provide your birth date.",
     "components.validators.password.empty": "Password cannot be empty.",
     "components.validators.password.minSize": "minimum of {min} characters",
@@ -2525,6 +2528,7 @@
     "components.inputs.camera.noCamera": "No se encontró ninguna cámara en este dispositivo.",
     "components.inputs.camera.failed": "No se pudo abrir la cámara.",
     "components.inputs.camera.retry": "Intentar de nuevo",
+    "components.inputs.camera.zoom": "Zoom",
     "components.inputs.birthdate.required": "Informe la fecha de nacimiento.",
     "components.validators.password.empty": "La contraseña no puede estar vacía.",
     "components.validators.password.minSize": "mínimo de {min} caracteres",
@@ -3328,6 +3332,7 @@
     "components.inputs.camera.noCamera": "Aucune caméra trouvée sur cet appareil.",
     "components.inputs.camera.failed": "Impossible d'ouvrir la caméra.",
     "components.inputs.camera.retry": "Réessayer",
+    "components.inputs.camera.zoom": "Zoom",
     "components.inputs.birthdate.required": "Veuillez renseigner votre date de naissance.",
     "components.validators.password.empty": "Le mot de passe ne peut pas être vide.",
     "components.validators.password.minSize": "minimum de {min} caractères",

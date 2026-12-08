@@ -7,7 +7,7 @@
 import 'enums.g.dart';
 import '../props/sg_prop_spec.dart';
 
-/// Props públicas de `SgCameraCapture` no React — Pré-visualização da câmera com guia de enquadramento (oval ou retângulo), alternância entre frontal e traseira e captura que devolve a imagem ao pai. Mostra os estados sem permissão e sem câmera. Não envia nada ao servidor.
+/// Props públicas de `SgCameraCapture` no React — Pré-visualização da câmera com guia de enquadramento (oval ou retângulo), alternância entre frontal e traseira e zoom digital opcional antes da foto e captura que devolve a imagem ao pai. Mostra os estados sem permissão e sem câmera. Não envia nada ao servidor.
 /// O widget deve declarar `implements SgCameraCaptureProps`.
 abstract interface class SgCameraCaptureProps {
   /// Mostra o botão de alternar entre frontal e traseira. Padrão: `true`.
@@ -30,8 +30,10 @@ abstract interface class SgCameraCaptureProps {
   Function? get onError;
   /// Altura da pré-visualização em px. Padrão: `320`.
   num? get previewHeight;
-  /// Resolução pedida (640x480, 1280x720, 1920x1080). Padrão: `medium`.
+  /// Resolução pedida (640x480, 1280x720, 1920x1080). Com zoomable, o padrão passa a ser high. Padrão: `medium`.
   SgCameraCaptureResolution? get resolution;
+  /// Zoom digital de 1x a 4x antes de capturar (controle deslizante e pinça no toque); a foto sai com o zoom aplicado. Padrão: `false`.
+  bool? get zoomable;
 }
 
 /// Especificação das props de `SgCameraCapture` (tabela de props e playground do showcase).
@@ -138,7 +140,16 @@ const List<SgPropSpec> sgCameraCapturePropSpecs = <SgPropSpec>[
     tsType: 'CameraResolution',
     required: false,
     defaultValue: 'medium',
-    description: 'Resolução pedida (640x480, 1280x720, 1920x1080).',
+    description: 'Resolução pedida (640x480, 1280x720, 1920x1080). Com zoomable, o padrão passa a ser high.',
     values: <String>['low', 'medium', 'high'],
+  ),
+  SgPropSpec(
+    name: 'zoomable',
+    reactName: 'zoomable',
+    type: 'bool?',
+    tsType: 'boolean',
+    required: false,
+    defaultValue: 'false',
+    description: 'Zoom digital de 1x a 4x antes de capturar (controle deslizante e pinça no toque); a foto sai com o zoom aplicado.',
   ),
 ];

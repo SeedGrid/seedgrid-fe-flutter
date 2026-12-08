@@ -47,6 +47,12 @@ const errors = [
 
 const facing = ["user", "environment"].map((f) => ({ facing: f, out: L.nextFacing(f) }));
 
-fs.writeFileSync(out, JSON.stringify({ resolution, guide, errors, facing }, null, 2) + "\n");
+const zoom = [0, 0.5, 1, 1.24, 1.25, 2, 3.96, 4, 9].map((z) => ({ zoom: z, out: L.clampZoom(z) }));
+
+const crop = [];
+for (const [w, h] of [[1920, 1080], [1280, 720], [640, 480], [1081, 721]])
+  for (const z of [1, 1.3, 2, 2.7, 4]) crop.push({ width: w, height: h, zoom: z, out: L.zoomCrop(w, h, z) });
+
+fs.writeFileSync(out, JSON.stringify({ resolution, guide, errors, facing, zoom, crop }, null, 2) + "\n");
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log("ok " + out);

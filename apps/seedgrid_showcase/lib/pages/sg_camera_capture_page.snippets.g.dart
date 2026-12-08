@@ -133,4 +133,33 @@ Column(
   ],
 )
 ''';
+
+  /// Region `sg-camera-capture-zoom`.
+  static const String sgCameraCaptureZoom = r'''
+Column(
+  crossAxisAlignment: CrossAxisAlignment.start,
+  children: [
+    SizedBox(
+      width: 320,
+      child: SgCameraCapture(
+        id: 'foto-zoom',
+        labelText: 'Foto',
+        facing: SgCameraCaptureFacing.environment,
+        previewHeight: 240,
+        zoomable: true,
+        onCapture: (image) => _zoomed.value = image,
+      ),
+    ),
+    ValueListenableBuilder<Uint8List?>(
+      valueListenable: _zoomed,
+      builder: (context, zoomed, _) => zoomed == null
+          ? const SizedBox()
+          : Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Image.memory(zoomed, width: 160),
+            ),
+    ),
+  ],
+)
+''';
 }

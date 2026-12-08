@@ -129,6 +129,7 @@ const Map<String, String> componentsMessagesEnUs = <String, String>{
   'components.inputs.camera.noCamera': 'No camera found on this device.',
   'components.inputs.camera.failed': 'Could not open the camera.',
   'components.inputs.camera.retry': 'Try again',
+  'components.inputs.camera.zoom': 'Zoom',
   'components.inputs.birthdate.required': 'Please provide your birth date.',
   'components.validators.password.empty': 'Password cannot be empty.',
   'components.validators.password.minSize': 'minimum of {min} characters',

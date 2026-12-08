@@ -8,6 +8,7 @@ import 'dart:typed_data';
 
 import 'package:camera/camera.dart' as cam;
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart' show DeviceOrientation;
 import 'package:flutter/material.dart';
 
@@ -15,6 +16,8 @@ import '../../buttons/sg_button.dart';
 import '../../generated/enums.g.dart';
 import '../../generated/sg_camera_capture.g.dart';
 import '../../i18n/i18n.dart';
+import '../choice/sg_slider.dart';
+import '../number/number_locale.dart';
 import 'sg_camera_logic.dart';
 import 'sg_camera_web_stub.dart'
     if (dart.library.js_interop) 'sg_camera_web.dart';
@@ -40,6 +43,13 @@ abstract class SgCameraSession {
 /// terminou): o campo reabre a camera sozinho ao ser avisado.
 abstract class SgInterruptibleSession implements SgCameraSession {
   VoidCallback? onInterrupted;
+}
+
+/// Sessao com zoom (`zoomable`). O [setZoom] vale para a pre-visualizacao e para a foto do [capture].
+abstract class SgZoomableSession implements SgCameraSession {
+  /// Maior zoom possivel (1 = sem zoom: o controle fica oculto).
+  double get maxZoom;
+  Future<void> setZoom(double zoom);
 }
 
 /// Acesso a camera. Erros devem sair como [SgCameraException] (ou qualquer excecao: vira `failed`).
@@ -109,13 +119,28 @@ class SgSystemCameraBackend implements SgCameraBackend {
       await controller.dispose();
       throw SgCameraException(e.code, e.description);
     }
-    return _SystemSession(controller);
+    var maxZoom = sgCameraMinZoom;
+    try {
+      maxZoom = await controller.getMaxZoomLevel();
+    } catch (_) {
+      // Aparelho que nao informa o zoom: fica sem o controle.
+    }
+    return _SystemSession(controller, maxZoom);
   }
 }
 
-class _SystemSession implements SgCameraSession {
-  _SystemSession(this.controller);
+class _SystemSession implements SgZoomableSession {
+  _SystemSession(this.controller, double deviceMaxZoom)
+    : maxZoom = sgClampZoom(deviceMaxZoom);
   final cam.CameraController controller;
+
+  /// Zoom da propria camera, limitado a faixa comum (1x a 4x).
+  @override
+  final double maxZoom;
+
+  @override
+  Future<void> setZoom(double zoom) =>
+      controller.setZoomLevel(sgClampZoom(zoom, maxZoom));
 
   @override
   Widget buildPreview() {
@@ -170,6 +195,7 @@ class SgCameraCapture extends StatefulWidget implements SgCameraCaptureProps {
     this.onError,
     this.previewHeight,
     this.resolution,
+    this.zoomable,
     this.backend = const SgSystemCameraBackend(),
   });
 
@@ -213,9 +239,13 @@ class SgCameraCapture extends StatefulWidget implements SgCameraCaptureProps {
   @override
   final num? previewHeight;
 
-  /// Resolucao pedida (padrao `medium`).
+  /// Resolucao pedida (padrao `medium`; `high` com [zoomable]).
   @override
   final SgCameraCaptureResolution? resolution;
+
+  /// Zoom de 1x a 4x antes de capturar (controle deslizante e pinca no toque); a foto sai com o zoom aplicado.
+  @override
+  final bool? zoomable;
 
   /// Extra do Flutter: origem da camera (padrao: pacote `camera`).
   final SgCameraBackend backend;
@@ -234,6 +264,31 @@ class _SgCameraCaptureState extends State<SgCameraCapture>
   SgCameraSession? _session;
   int _generation = 0;
   bool _pausedByLifecycle = false;
+  double _zoom = sgCameraMinZoom;
+  double _pinchStart = sgCameraMinZoom;
+
+  bool get _zoomable => widget.zoomable ?? false;
+
+  static SgCameraCaptureResolution _resolutionOf(SgCameraCapture w) =>
+      w.resolution ??
+      ((w.zoomable ?? false)
+          ? SgCameraCaptureResolution.high
+          : SgCameraCaptureResolution.medium);
+
+  /// Teto do zoom da camera aberta; 1 quando ela nao tem zoom.
+  double get _maxZoom {
+    final s = _session;
+    return s is SgZoomableSession ? sgClampZoom(s.maxZoom) : sgCameraMinZoom;
+  }
+
+  void _setZoom(num value) {
+    final s = _session;
+    if (s is! SgZoomableSession) return;
+    final next = sgClampZoom(value, s.maxZoom);
+    if (next == _zoom) return;
+    setState(() => _zoom = next);
+    unawaited(s.setZoom(next).catchError((Object _) {}));
+  }
 
   @override
   void initState() {
@@ -248,10 +303,12 @@ class _SgCameraCaptureState extends State<SgCameraCapture>
     if (old.facing != widget.facing && widget.facing != null) {
       _facing = widget.facing!;
       _open();
-    } else if (old.resolution != widget.resolution ||
+    } else if (_resolutionOf(old) != _resolutionOf(widget) ||
         (old.enabled ?? true) != (widget.enabled ?? true) ||
         old.backend != widget.backend) {
       _open();
+    } else if ((old.zoomable ?? false) && !_zoomable) {
+      _setZoom(sgCameraMinZoom);
     }
   }
 
@@ -291,6 +348,7 @@ class _SgCameraCaptureState extends State<SgCameraCapture>
 
   Future<void> _open() async {
     _release();
+    _zoom = sgCameraMinZoom;
     if (!(widget.enabled ?? true)) {
       if (mounted) setState(() => _status = _Status.starting);
       return;
@@ -305,10 +363,7 @@ class _SgCameraCaptureState extends State<SgCameraCapture>
         (c) => c.facing == _facing,
         orElse: () => cameras.first,
       );
-      final session = await widget.backend.open(
-        chosen,
-        widget.resolution ?? SgCameraCaptureResolution.medium,
-      );
+      final session = await widget.backend.open(chosen, _resolutionOf(widget));
       if (generation != _generation) {
         unawaited(session.dispose());
         return;
@@ -360,6 +415,28 @@ class _SgCameraCaptureState extends State<SgCameraCapture>
     _open();
   }
 
+  /// Pinca (atalho no toque). O controle acessivel e o slider.
+  Widget _pinchable({required bool enabled, required Widget child}) {
+    if (!enabled) return child;
+    return RawGestureDetector(
+      behavior: HitTestBehavior.opaque,
+      gestures: {
+        _PinchRecognizer:
+            GestureRecognizerFactoryWithHandlers<_PinchRecognizer>(
+              _PinchRecognizer.new,
+              (r) => r
+                ..onStart = (_) {
+                  _pinchStart = _zoom;
+                }
+                ..onUpdate = (d) {
+                  if (d.pointerCount > 1) _setZoom(_pinchStart * d.scale);
+                },
+            ),
+      },
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final i18n = useComponentsI18n(context);
@@ -371,6 +448,10 @@ class _SgCameraCaptureState extends State<SgCameraCapture>
         _status == _Status.noCamera ||
         _status == _Status.failed;
     final disabled = !(widget.enabled ?? true);
+    // Antes de a camera abrir o controle aparece desabilitado; some so se ela, aberta, nao tiver zoom.
+    final ready = _status == _Status.ready && _session != null;
+    final maxZoom = ready ? _maxZoom : sgCameraMaxZoom;
+    final showZoom = _zoomable && maxZoom > sgCameraMinZoom;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -386,70 +467,100 @@ class _SgCameraCaptureState extends State<SgCameraCapture>
             height: height,
             width: double.infinity,
             color: Colors.black,
-            child: LayoutBuilder(
-              builder: (context, c) {
-                final box = sgGuideBox(guide, c.maxWidth, c.maxHeight);
-                return Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    if (_status == _Status.ready && _session != null)
-                      FittedBox(
-                        fit: BoxFit.cover,
-                        clipBehavior: Clip.hardEdge,
-                        child: SizedBox(
-                          width: c.maxWidth,
-                          height: c.maxHeight,
-                          child: _session!.buildPreview(),
-                        ),
-                      ),
-                    if (_status == _Status.ready && box != null)
-                      CustomPaint(
-                        key: ValueKey('sg-camera-guide-${widget.id}'),
-                        painter: _GuidePainter(
-                          box,
-                          oval: guide == SgCameraCaptureGuide.oval,
-                        ),
-                      ),
-                    if (_status == _Status.starting && !disabled)
-                      Center(
-                        child: Text(
-                          t(i18n, 'components.inputs.camera.starting'),
-                          style: const TextStyle(color: Colors.white70),
-                        ),
-                      ),
-                    if (failed)
-                      Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                t(
-                                  i18n,
-                                  'components.inputs.camera.${_status.name}',
-                                ),
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(color: Colors.white),
-                              ),
-                              const SizedBox(height: 8),
-                              TextButton(
-                                key: ValueKey('sg-camera-retry-${widget.id}'),
-                                onPressed: _open,
-                                child: Text(
-                                  t(i18n, 'components.inputs.camera.retry'),
-                                ),
-                              ),
-                            ],
+            child: _pinchable(
+              enabled: showZoom && ready && !disabled,
+              child: LayoutBuilder(
+                builder: (context, c) {
+                  final box = sgGuideBox(guide, c.maxWidth, c.maxHeight);
+                  return Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (_status == _Status.ready && _session != null)
+                        FittedBox(
+                          fit: BoxFit.cover,
+                          clipBehavior: Clip.hardEdge,
+                          child: SizedBox(
+                            width: c.maxWidth,
+                            height: c.maxHeight,
+                            child: _session!.buildPreview(),
                           ),
                         ),
-                      ),
-                  ],
-                );
-              },
+                      if (_status == _Status.ready && box != null)
+                        CustomPaint(
+                          key: ValueKey('sg-camera-guide-${widget.id}'),
+                          painter: _GuidePainter(
+                            box,
+                            oval: guide == SgCameraCaptureGuide.oval,
+                          ),
+                        ),
+                      if (_status == _Status.starting && !disabled)
+                        Center(
+                          child: Text(
+                            t(i18n, 'components.inputs.camera.starting'),
+                            style: const TextStyle(color: Colors.white70),
+                          ),
+                        ),
+                      if (failed)
+                        Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  t(
+                                    i18n,
+                                    'components.inputs.camera.${_status.name}',
+                                  ),
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(color: Colors.white),
+                                ),
+                                const SizedBox(height: 8),
+                                TextButton(
+                                  key: ValueKey('sg-camera-retry-${widget.id}'),
+                                  onPressed: _open,
+                                  child: Text(
+                                    t(i18n, 'components.inputs.camera.retry'),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
             ),
           ),
         ),
+        if (showZoom)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(
+              children: [
+                const ExcludeSemantics(child: Icon(Icons.zoom_in, size: 18)),
+                Expanded(
+                  child: SgSlider(
+                    id: '${widget.id}-zoom',
+                    minValue: sgCameraMinZoom,
+                    maxValue: maxZoom,
+                    step: sgCameraZoomStep,
+                    value: _zoom,
+                    enabled: ready && !disabled,
+                    ariaLabel: t(i18n, 'components.inputs.camera.zoom'),
+                    onChange: _setZoom,
+                  ),
+                ),
+                ExcludeSemantics(
+                  child: Text(
+                    '${_zoom.toStringAsFixed(1).replaceFirst('.', numberSeparators(i18n.locale).decimal)}x',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              ],
+            ),
+          ),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
@@ -481,6 +592,23 @@ class _SgCameraCaptureState extends State<SgCameraCapture>
           ),
       ],
     );
+  }
+}
+
+/// Escala que assume o gesto assim que o segundo dedo toca, para a rolagem da pagina nao levar a pinca.
+class _PinchRecognizer extends ScaleGestureRecognizer {
+  int _fingers = 0;
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    super.addAllowedPointer(event);
+    if (++_fingers > 1) resolve(GestureDisposition.accepted);
+  }
+
+  @override
+  void didStopTrackingLastPointer(int pointer) {
+    _fingers = 0;
+    super.didStopTrackingLastPointer(pointer);
   }
 }
 

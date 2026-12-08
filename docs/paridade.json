@@ -105,7 +105,7 @@
    "status": "portado",
    "motivo": "o React usa getUserMedia e devolve um Blob; aqui o pacote camera (dependencia nova do seedgrid_components, decisao do dono) com SgCameraBackend injetavel e a imagem sai como Uint8List JPEG; a camera pausa em segundo plano e reabre ao voltar; onFrame fica fora da primeira versao (analise de qualidade e do host); nao testado em dispositivo real",
    "onde": "packages/seedgrid_components/lib/src/inputs/camera/sg_camera_capture.dart",
-   "props": 13,
+   "props": 14,
    "propsOmitidas": 1,
    "propsGenericas": 2
   },

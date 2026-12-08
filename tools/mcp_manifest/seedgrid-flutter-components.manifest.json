@@ -2068,7 +2068,7 @@
         "displayName": "SgCameraCapture",
         "category": "input",
         "subcategory": "",
-        "description": "Pré-visualização da câmera com guia de enquadramento (oval ou retângulo), alternância entre frontal e traseira e captura que devolve a imagem ao pai. Mostra os estados sem permissão e sem câmera. Não envia nada ao servidor.",
+        "description": "Pré-visualização da câmera com guia de enquadramento (oval ou retângulo), alternância entre frontal e traseira e zoom digital opcional antes da foto e captura que devolve a imagem ao pai. Mostra os estados sem permissão e sem câmera. Não envia nada ao servidor.",
         "tags": [],
         "props": [
           {
@@ -2156,12 +2156,19 @@
             "type": "SgCameraCaptureResolution?",
             "required": false,
             "default": "medium",
-            "description": "Resolução pedida (640x480, 1280x720, 1920x1080).",
+            "description": "Resolução pedida (640x480, 1280x720, 1920x1080). Com zoomable, o padrão passa a ser high.",
             "values": [
               "low",
               "medium",
               "high"
             ]
+          },
+          {
+            "name": "zoomable",
+            "type": "bool?",
+            "required": false,
+            "default": "false",
+            "description": "Zoom digital de 1x a 4x antes de capturar (controle deslizante e pinça no toque); a foto sai com o zoom aplicado."
           }
         ],
         "examples": [
@@ -2199,6 +2206,13 @@
             "file": "apps/seedgrid_showcase/lib/pages/sg_camera_capture_page.dart",
             "kind": "dart",
             "code": "Column(\n  crossAxisAlignment: CrossAxisAlignment.start,\n  children: [\n    SizedBox(\n      width: 360,\n      child: SgCameraCapture(\n        id: 'documento',\n        labelText: 'Documento',\n        facing: SgCameraCaptureFacing.environment,\n        guide: SgCameraCaptureGuide.rect,\n        resolution: SgCameraCaptureResolution.high,\n        previewHeight: 240,\n        onCapture: (image) => _documento.value = image,\n      ),\n    ),\n    ValueListenableBuilder<Uint8List?>(\n      valueListenable: _documento,\n      builder: (context, documento, _) => documento == null\n          ? const SizedBox()\n          : Padding(\n              padding: const EdgeInsets.only(top: 8),\n              child: Image.memory(documento, width: 160),\n            ),\n    ),\n  ],\n)"
+          },
+          {
+            "id": "sg-camera-capture-zoom",
+            "title": "Zoom",
+            "file": "apps/seedgrid_showcase/lib/pages/sg_camera_capture_page.dart",
+            "kind": "dart",
+            "code": "Column(\n  crossAxisAlignment: CrossAxisAlignment.start,\n  children: [\n    SizedBox(\n      width: 320,\n      child: SgCameraCapture(\n        id: 'foto-zoom',\n        labelText: 'Foto',\n        facing: SgCameraCaptureFacing.environment,\n        previewHeight: 240,\n        zoomable: true,\n        onCapture: (image) => _zoomed.value = image,\n      ),\n    ),\n    ValueListenableBuilder<Uint8List?>(\n      valueListenable: _zoomed,\n      builder: (context, zoomed, _) => zoomed == null\n          ? const SizedBox()\n          : Padding(\n              padding: const EdgeInsets.only(top: 8),\n              child: Image.memory(zoomed, width: 160),\n            ),\n    ),\n  ],\n)"
           }
         ],
         "parity": {

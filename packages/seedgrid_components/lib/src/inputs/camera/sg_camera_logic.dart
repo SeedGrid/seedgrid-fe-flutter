@@ -86,3 +86,27 @@ SgCameraCaptureFacing sgNextFacing(SgCameraCaptureFacing facing) =>
     facing == SgCameraCaptureFacing.user
     ? SgCameraCaptureFacing.environment
     : SgCameraCaptureFacing.user;
+
+/// Faixa do zoom digital (`zoomable`), igual a do React.
+const double sgCameraMinZoom = 1;
+const double sgCameraMaxZoom = 4;
+const double sgCameraZoomStep = 0.1;
+
+/// Limita o zoom a `1..max` (teto 4) e arredonda a uma casa; valor invalido vira 1.
+double sgClampZoom(num zoom, [num max = sgCameraMaxZoom]) {
+  if (!zoom.isFinite) return sgCameraMinZoom;
+  final limit = max < sgCameraMaxZoom ? max.toDouble() : sgCameraMaxZoom;
+  final top = limit > sgCameraMinZoom ? limit : sgCameraMinZoom;
+  final value = zoom < sgCameraMinZoom
+      ? sgCameraMinZoom
+      : (zoom > top ? top : zoom.toDouble());
+  return (value * 10).round() / 10;
+}
+
+/// Recorte central do quadro `width` x `height` (px) que corresponde ao zoom: e o que vai para a foto.
+SgGuideBox sgZoomCrop(int width, int height, num zoom) {
+  final z = sgClampZoom(zoom);
+  final w = (width / z).round();
+  final h = (height / z).round();
+  return SgGuideBox((width - w) ~/ 2, (height - h) ~/ 2, w, h);
+}

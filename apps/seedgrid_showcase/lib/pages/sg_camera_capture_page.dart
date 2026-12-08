@@ -20,6 +20,7 @@ class _SgCameraCapturePageState extends State<SgCameraCapturePage> {
   final ValueNotifier<Uint8List?> _captured = ValueNotifier(null);
   final ValueNotifier<Uint8List?> _selfie = ValueNotifier(null);
   final ValueNotifier<Uint8List?> _documento = ValueNotifier(null);
+  final ValueNotifier<Uint8List?> _zoomed = ValueNotifier(null);
   final ValueNotifier<String?> _cameraError = ValueNotifier(null);
 
   @override
@@ -27,6 +28,7 @@ class _SgCameraCapturePageState extends State<SgCameraCapturePage> {
     _captured.dispose();
     _selfie.dispose();
     _documento.dispose();
+    _zoomed.dispose();
     _cameraError.dispose();
     super.dispose();
   }
@@ -142,6 +144,40 @@ class _SgCameraCapturePageState extends State<SgCameraCapturePage> {
         code: SgCameraCapturePageSnippets.sgCameraCaptureRetangular,
       ),
       ShowcaseExample(
+        title: 'Zoom',
+        description:
+            'Com zoomable, ajuste de 1x a 4x pelo controle (ou pinça no toque) antes de capturar; a foto sai com o zoom aplicado. Vale para a foto.',
+        preview:
+            // #region sg-camera-capture-zoom
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 320,
+                  child: SgCameraCapture(
+                    id: 'foto-zoom',
+                    labelText: 'Foto',
+                    facing: SgCameraCaptureFacing.environment,
+                    previewHeight: 240,
+                    zoomable: true,
+                    onCapture: (image) => _zoomed.value = image,
+                  ),
+                ),
+                ValueListenableBuilder<Uint8List?>(
+                  valueListenable: _zoomed,
+                  builder: (context, zoomed, _) => zoomed == null
+                      ? const SizedBox()
+                      : Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Image.memory(zoomed, width: 160),
+                        ),
+                ),
+              ],
+            ),
+        // #endregion
+        code: SgCameraCapturePageSnippets.sgCameraCaptureZoom,
+      ),
+      ShowcaseExample(
         title: 'Erros de câmera',
         description:
             'Sem permissão, sem câmera ou falha: o componente mostra o estado e chama onError com o código.',
@@ -218,6 +254,7 @@ class _SgCameraCapturePageState extends State<SgCameraCapturePage> {
                 'facing',
                 'resolution',
                 'allowSwitch',
+                'zoomable',
               }.contains(s.name),
             )
             .toList(),
@@ -225,7 +262,9 @@ class _SgCameraCapturePageState extends State<SgCameraCapturePage> {
           width: 320,
           child: SgCameraCapture(
             // A chave refaz o componente quando a câmera inicial muda.
-            key: ValueKey('pg-${v['facing']}-${v['resolution']}'),
+            key: ValueKey(
+              'pg-${v['facing']}-${v['resolution']}-${v['zoomable']}',
+            ),
             id: 'pg',
             labelText: 'Rótulo',
             previewHeight: 240,
@@ -235,6 +274,7 @@ class _SgCameraCapturePageState extends State<SgCameraCapturePage> {
               v['resolution'] as String?,
             ),
             allowSwitch: v['allowSwitch'] as bool?,
+            zoomable: v['zoomable'] as bool?,
           ),
         ),
         codeBuilder: (v) {

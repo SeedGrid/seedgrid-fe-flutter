@@ -133,6 +133,7 @@ const Map<String, String> componentsMessagesPtPt = <String, String>{
       'Nenhuma câmara encontrada neste dispositivo.',
   'components.inputs.camera.failed': 'Não foi possível abrir a câmara.',
   'components.inputs.camera.retry': 'Tentar novamente',
+  'components.inputs.camera.zoom': 'Zoom',
   'components.inputs.birthdate.required': 'Informe a data de nascimento.',
   'components.validators.password.empty': 'Senha não pode ser vazia.',
   'components.validators.password.minSize': 'mínimo de {min} caracteres',

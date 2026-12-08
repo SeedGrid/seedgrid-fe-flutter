@@ -40,6 +40,16 @@ class _FakeSession implements SgCameraSession {
   }
 }
 
+class _ZoomSession extends _FakeSession implements SgZoomableSession {
+  _ZoomSession(super.owner, super.camera, this.maxZoom);
+  @override
+  final double maxZoom;
+  final List<double> zooms = [];
+
+  @override
+  Future<void> setZoom(double zoom) async => zooms.add(zoom);
+}
+
 class _FakeBackend implements SgCameraBackend {
   _FakeBackend({
     this.cameras = const [
@@ -47,7 +57,9 @@ class _FakeBackend implements SgCameraBackend {
       SgCameraInfo(id: 'back', facing: SgCameraCaptureFacing.environment),
     ],
     this.error,
+    this.maxZoom,
   });
+  final double? maxZoom;
   final List<SgCameraInfo> cameras;
   final SgCameraException? error;
   final List<_FakeSession> sessions = [];
@@ -63,7 +75,9 @@ class _FakeBackend implements SgCameraBackend {
   ) async {
     if (error != null) throw error!;
     resolutions.add(resolution);
-    final s = _FakeSession(this, camera);
+    final s = maxZoom == null
+        ? _FakeSession(this, camera)
+        : _ZoomSession(this, camera, maxZoom!);
     sessions.add(s);
     return s;
   }
@@ -118,6 +132,19 @@ void main() {
             reason: '$c',
           );
         }
+      }
+    });
+    test('zoom e recorte', () {
+      for (final c in list('zoom')) {
+        expect(sgClampZoom(c['zoom'] as num), c['out'], reason: '$c');
+      }
+      for (final c in list('crop')) {
+        final exp = c['out'] as Map<String, dynamic>;
+        expect(
+          sgZoomCrop(c['width'] as int, c['height'] as int, c['zoom'] as num),
+          SgGuideBox(exp['x'], exp['y'], exp['width'], exp['height']),
+          reason: '$c',
+        );
       }
     });
     test('classificacao de erro e troca de camera', () {
@@ -244,6 +271,77 @@ void main() {
       await settle(t);
       expect(backend.sessions.length, 2);
       expect(find.byKey(const ValueKey('preview-front')), findsOneWidget);
+    });
+
+    testWidgets('zoomable: pede resolucao alta e o slider aplica o zoom', (
+      t,
+    ) async {
+      final backend = _FakeBackend(maxZoom: 8);
+      await t.pumpWidget(
+        host(SgCameraCapture(id: 'cam', zoomable: true, backend: backend)),
+      );
+      await settle(t);
+      expect(backend.resolutions, [SgCameraCaptureResolution.high]);
+      final slider = t.widget<Slider>(find.byType(Slider));
+      expect((slider.min, slider.max), (1.0, 4.0));
+      slider.onChanged!(2);
+      await settle(t);
+      expect((backend.sessions.single as _ZoomSession).zooms, [2.0]);
+      expect(find.text('2,0x'), findsOneWidget);
+    });
+
+    testWidgets('zoomable: pinca com dois dedos amplia sem rolar a pagina', (
+      t,
+    ) async {
+      final backend = _FakeBackend(maxZoom: 4);
+      await t.pumpWidget(
+        host(SgCameraCapture(id: 'cam', zoomable: true, backend: backend)),
+      );
+      await settle(t);
+      final center = t.getCenter(
+        find.byKey(const ValueKey('sg-camera-frame-cam')),
+      );
+      final a = await t.startGesture(center - const Offset(40, 0));
+      final b = await t.startGesture(center + const Offset(40, 0));
+      await a.moveBy(const Offset(-40, 0));
+      await b.moveBy(const Offset(40, 0));
+      await t.pump();
+      await a.up();
+      await b.up();
+      expect((backend.sessions.single as _ZoomSession).zooms.last, 2.0);
+    });
+
+    testWidgets('zoomable respeita a resolucao pedida', (t) async {
+      final backend = _FakeBackend(maxZoom: 4);
+      await t.pumpWidget(
+        host(
+          SgCameraCapture(
+            id: 'cam',
+            zoomable: true,
+            resolution: SgCameraCaptureResolution.low,
+            backend: backend,
+          ),
+        ),
+      );
+      await settle(t);
+      expect(backend.resolutions, [SgCameraCaptureResolution.low]);
+    });
+
+    testWidgets('camera sem zoom (maximo 1x) oculta o slider', (t) async {
+      final backend = _FakeBackend(maxZoom: 1);
+      await t.pumpWidget(
+        host(SgCameraCapture(id: 'cam', zoomable: true, backend: backend)),
+      );
+      await settle(t);
+      expect(find.byType(Slider), findsNothing);
+    });
+
+    testWidgets('sem zoomable nao ha slider', (t) async {
+      await t.pumpWidget(
+        host(SgCameraCapture(id: 'cam', backend: _FakeBackend(maxZoom: 4))),
+      );
+      await settle(t);
+      expect(find.byType(Slider), findsNothing);
     });
 
     testWidgets('desabilitado nao abre a camera', (t) async {

@@ -54,24 +54,32 @@ class _WebCameraBackend implements SgCameraBackend {
     video.style
       ..setProperty('width', '100%')
       ..setProperty('height', '100%')
-      ..setProperty('object-fit', 'cover');
+      ..setProperty('object-fit', 'cover')
+      // Os gestos (pinca) sao do Flutter, nao do elemento de video.
+      ..setProperty('pointer-events', 'none');
     // Selfie: a previa da camera frontal e espelhada (como um espelho); a foto capturada nao.
-    if (camera.facing == SgCameraCaptureFacing.user) {
-      video.style.setProperty('transform', 'scaleX(-1)');
-    }
+    final mirrored = camera.facing == SgCameraCaptureFacing.user;
+    if (mirrored) video.style.setProperty('transform', 'scaleX(-1)');
+    // A caixa recorta o video ampliado pelo zoom (sem ela, ele vazaria sobre a pagina).
+    final frame = web.HTMLDivElement()..append(video);
+    frame.style
+      ..setProperty('width', '100%')
+      ..setProperty('height', '100%')
+      ..setProperty('overflow', 'hidden')
+      ..setProperty('pointer-events', 'none');
     final viewType = 'sg-camera-capture-${_viewCounter++}';
-    ui_web.platformViewRegistry.registerViewFactory(viewType, (int _) => video);
+    ui_web.platformViewRegistry.registerViewFactory(viewType, (int _) => frame);
     try {
       await video.play().toDart;
     } catch (_) {
       // Reproduzir pode ser adiado pelo navegador; o autoplay assume quando liberar.
     }
-    return _WebSession(stream, video, viewType);
+    return _WebSession(stream, video, viewType, mirrored);
   }
 }
 
-class _WebSession implements SgInterruptibleSession {
-  _WebSession(this.stream, this.video, this.viewType) {
+class _WebSession implements SgInterruptibleSession, SgZoomableSession {
+  _WebSession(this.stream, this.video, this.viewType, this.mirrored) {
     // No celular, ao abrir outro aplicativo (ou trocar de aba) o navegador encerra a faixa de video; ao voltar
     // a imagem fica congelada. Ao a pagina voltar a ficar visivel, se a faixa terminou, avisamos para reabrir.
     web.document.addEventListener('visibilitychange', _onVisibility);
@@ -82,7 +90,23 @@ class _WebSession implements SgInterruptibleSession {
   final web.MediaStream stream;
   final web.HTMLVideoElement video;
   final String viewType;
+  final bool mirrored;
   bool _disposed = false;
+  double _zoom = sgCameraMinZoom;
+
+  /// No navegador o zoom e por software: vale em qualquer um, sem depender da camera.
+  @override
+  double get maxZoom => sgCameraMaxZoom;
+
+  @override
+  Future<void> setZoom(double zoom) async {
+    _zoom = sgClampZoom(zoom);
+    final transform = [
+      if (mirrored) 'scaleX(-1)',
+      if (_zoom > sgCameraMinZoom) 'scale($_zoom)',
+    ].join(' ');
+    video.style.setProperty('transform', transform);
+  }
 
   @override
   VoidCallback? onInterrupted;
@@ -114,11 +138,23 @@ class _WebSession implements SgInterruptibleSession {
 
   @override
   Future<Uint8List> capture() async {
+    // Com zoom, a foto e o recorte central do quadro (sem ampliar de volta).
+    final crop = sgZoomCrop(video.videoWidth, video.videoHeight, _zoom);
     final canvas = web.HTMLCanvasElement()
-      ..width = video.videoWidth
-      ..height = video.videoHeight;
+      ..width = crop.width
+      ..height = crop.height;
     final context = canvas.getContext('2d') as web.CanvasRenderingContext2D;
-    context.drawImage(video, 0, 0);
+    context.drawImage(
+      video,
+      crop.x,
+      crop.y,
+      crop.width,
+      crop.height,
+      0,
+      0,
+      crop.width,
+      crop.height,
+    );
     final done = Completer<web.Blob?>();
     canvas.toBlob(
       (web.Blob? blob) {
