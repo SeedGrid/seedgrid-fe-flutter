@@ -103,10 +103,26 @@ double sgClampZoom(num zoom, [num max = sgCameraMaxZoom]) {
   return (value * 10).round() / 10;
 }
 
-/// Recorte central do quadro `width` x `height` (px) que corresponde ao zoom: e o que vai para a foto.
-SgGuideBox sgZoomCrop(int width, int height, num zoom) {
+/// Recorte do quadro que corresponde ao que a pessoa ve na previa ampliada (mesma regra do `zoomCrop` do React):
+/// a previa preenche a caixa cortando as sobras e depois amplia pelo centro; sem a caixa, vale o quadro inteiro.
+SgGuideBox sgZoomCrop(
+  int width,
+  int height,
+  num zoom, [
+  num boxWidth = 0,
+  num boxHeight = 0,
+]) {
   final z = sgClampZoom(zoom);
-  final w = (width / z).round();
-  final h = (height / z).round();
+  num visibleWidth = width;
+  num visibleHeight = height;
+  if (boxWidth > 0 && boxHeight > 0) {
+    if (boxWidth * height > boxHeight * width) {
+      visibleHeight = width * boxHeight / boxWidth;
+    } else {
+      visibleWidth = height * boxWidth / boxHeight;
+    }
+  }
+  final w = (visibleWidth / z).round();
+  final h = (visibleHeight / z).round();
   return SgGuideBox((width - w) ~/ 2, (height - h) ~/ 2, w, h);
 }

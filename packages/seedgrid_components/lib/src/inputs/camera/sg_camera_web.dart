@@ -93,6 +93,8 @@ class _WebSession implements SgInterruptibleSession, SgZoomableSession {
   final bool mirrored;
   bool _disposed = false;
   double _zoom = sgCameraMinZoom;
+  // So com `zoomable` o componente chama setZoom; sem isso a foto continua sendo o quadro inteiro.
+  bool _framed = false;
 
   /// No navegador o zoom e por software: vale em qualquer um, sem depender da camera.
   @override
@@ -100,6 +102,7 @@ class _WebSession implements SgInterruptibleSession, SgZoomableSession {
 
   @override
   Future<void> setZoom(double zoom) async {
+    _framed = true;
     _zoom = sgClampZoom(zoom);
     final transform = [
       if (mirrored) 'scaleX(-1)',
@@ -138,8 +141,14 @@ class _WebSession implements SgInterruptibleSession, SgZoomableSession {
 
   @override
   Future<Uint8List> capture() async {
-    // Com zoom, a foto e o recorte central do quadro (sem ampliar de volta).
-    final crop = sgZoomCrop(video.videoWidth, video.videoHeight, _zoom);
+    // Com zoomable, a foto e exatamente o que aparece na previa (sem ampliar de volta).
+    final crop = sgZoomCrop(
+      video.videoWidth,
+      video.videoHeight,
+      _zoom,
+      _framed ? video.clientWidth : 0,
+      _framed ? video.clientHeight : 0,
+    );
     final canvas = web.HTMLCanvasElement()
       ..width = crop.width
       ..height = crop.height;

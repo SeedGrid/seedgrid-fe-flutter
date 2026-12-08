@@ -53,6 +53,11 @@ const crop = [];
 for (const [w, h] of [[1920, 1080], [1280, 720], [640, 480], [1081, 721]])
   for (const z of [1, 1.3, 2, 2.7, 4]) crop.push({ width: w, height: h, zoom: z, out: L.zoomCrop(w, h, z) });
 
+// Recorte com a caixa da previa: celular em pe em caixa deitada e o inverso.
+for (const [w, h] of [[1080, 1920], [1920, 1080]])
+  for (const [bw, bh] of [[320, 240], [320, 320], [200, 400], [0, 240]])
+    for (const z of [1, 2, 4]) crop.push({ width: w, height: h, zoom: z, boxWidth: bw, boxHeight: bh, out: L.zoomCrop(w, h, z, bw, bh) });
+
 fs.writeFileSync(out, JSON.stringify({ resolution, guide, errors, facing, zoom, crop }, null, 2) + "\n");
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log("ok " + out);

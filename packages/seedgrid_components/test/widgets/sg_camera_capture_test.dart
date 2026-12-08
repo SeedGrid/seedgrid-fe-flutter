@@ -141,7 +141,13 @@ void main() {
       for (final c in list('crop')) {
         final exp = c['out'] as Map<String, dynamic>;
         expect(
-          sgZoomCrop(c['width'] as int, c['height'] as int, c['zoom'] as num),
+          sgZoomCrop(
+            c['width'] as int,
+            c['height'] as int,
+            c['zoom'] as num,
+            (c['boxWidth'] ?? 0) as num,
+            (c['boxHeight'] ?? 0) as num,
+          ),
           SgGuideBox(exp['x'], exp['y'], exp['width'], exp['height']),
           reason: '$c',
         );
@@ -286,7 +292,7 @@ void main() {
       expect((slider.min, slider.max), (1.0, 4.0));
       slider.onChanged!(2);
       await settle(t);
-      expect((backend.sessions.single as _ZoomSession).zooms, [2.0]);
+      expect((backend.sessions.single as _ZoomSession).zooms, [1.0, 2.0]);
       expect(find.text('2,0x'), findsOneWidget);
     });
 

@@ -369,6 +369,10 @@ class _SgCameraCaptureState extends State<SgCameraCapture>
         return;
       }
       _session = session;
+      // Avisa a sessao de que ha zoom: a foto passa a sair como a previa (ver SgZoomableSession).
+      if (_zoomable && session is SgZoomableSession) {
+        unawaited(session.setZoom(_zoom).catchError((Object _) {}));
+      }
       if (session is SgInterruptibleSession) {
         session.onInterrupted = () {
           if (generation == _generation && mounted) _open();
