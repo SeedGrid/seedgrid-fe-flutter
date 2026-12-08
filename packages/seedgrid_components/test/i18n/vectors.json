@@ -1,11 +1,11 @@
 {
  "versaoReact": "2026.7.1",
  "contagem": {
-  "pt-BR": 290,
-  "pt-PT": 290,
-  "en-US": 290,
-  "es": 290,
-  "fr": 290
+  "pt-BR": 291,
+  "pt-PT": 291,
+  "en-US": 291,
+  "es": 291,
+  "fr": 291
  },
  "locales": {
   "pt-BR": {
@@ -117,6 +117,7 @@
     "components.inputs.camera.failed": "Não foi possível abrir a câmera.",
     "components.inputs.camera.retry": "Tentar novamente",
     "components.inputs.camera.zoom": "Zoom",
+    "components.inputs.camera.activate": "Ligar câmera",
     "components.inputs.birthdate.required": "Informe a data de nascimento.",
     "components.validators.password.empty": "Senha não pode ser vazia.",
     "components.validators.password.minSize": "mínimo de {min} caracteres",
@@ -921,6 +922,7 @@
     "components.inputs.camera.failed": "Não foi possível abrir a câmara.",
     "components.inputs.camera.retry": "Tentar novamente",
     "components.inputs.camera.zoom": "Zoom",
+    "components.inputs.camera.activate": "Ligar câmara",
     "components.inputs.birthdate.required": "Informe a data de nascimento.",
     "components.validators.password.empty": "Senha não pode ser vazia.",
     "components.validators.password.minSize": "mínimo de {min} caracteres",
@@ -1725,6 +1727,7 @@
     "components.inputs.camera.failed": "Could not open the camera.",
     "components.inputs.camera.retry": "Try again",
     "components.inputs.camera.zoom": "Zoom",
+    "components.inputs.camera.activate": "Turn on camera",
     "components.inputs.birthdate.required": "Please provide your birth date.",
     "components.validators.password.empty": "Password cannot be empty.",
     "components.validators.password.minSize": "minimum of {min} characters",
@@ -2529,6 +2532,7 @@
     "components.inputs.camera.failed": "No se pudo abrir la cámara.",
     "components.inputs.camera.retry": "Intentar de nuevo",
     "components.inputs.camera.zoom": "Zoom",
+    "components.inputs.camera.activate": "Activar cámara",
     "components.inputs.birthdate.required": "Informe la fecha de nacimiento.",
     "components.validators.password.empty": "La contraseña no puede estar vacía.",
     "components.validators.password.minSize": "mínimo de {min} caracteres",
@@ -3333,6 +3337,7 @@
     "components.inputs.camera.failed": "Impossible d'ouvrir la caméra.",
     "components.inputs.camera.retry": "Réessayer",
     "components.inputs.camera.zoom": "Zoom",
+    "components.inputs.camera.activate": "Activer la caméra",
     "components.inputs.birthdate.required": "Veuillez renseigner votre date de naissance.",
     "components.validators.password.empty": "Le mot de passe ne peut pas être vide.",
     "components.validators.password.minSize": "minimum de {min} caractères",

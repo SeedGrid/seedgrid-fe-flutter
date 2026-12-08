@@ -267,6 +267,47 @@ class _SgCameraCaptureState extends State<SgCameraCapture>
   double _zoom = sgCameraMinZoom;
   double _pinchStart = sgCameraMinZoom;
 
+  // So uma camera fica ligada por vez: celulares so entregam imagem para uma, e com varias abertas as outras
+  // ficam pretas ou congeladas. Quem chega primeiro liga; as demais esperam e podem tomar a vez.
+  static final List<_SgCameraCaptureState> _queue = [];
+  static _SgCameraCaptureState? _holder;
+  // Fechamento em andamento: a proxima camera so abre depois (o plugin nativo nao sobrepoe).
+  static Future<void>? _closing;
+  bool? _visible;
+
+  bool get _waiting => (widget.enabled ?? true) && _holder != this;
+
+  /// Entra na fila quando habilitada e visivel (rota coberta ou aba escondida tem o TickerMode desligado).
+  void _syncSlot() {
+    if ((widget.enabled ?? true) && (_visible ?? false)) {
+      if (!_queue.contains(this)) _queue.add(this);
+      _holder ??= this;
+    } else {
+      _leaveSlot();
+    }
+  }
+
+  void _leaveSlot() {
+    if (!_queue.remove(this) || _holder != this) return;
+    final next = _queue.isEmpty ? null : _queue.first;
+    _holder = next;
+    // Fora do ciclo de montagem/desmontagem, onde a proxima nao pode chamar setState.
+    if (next != null) {
+      scheduleMicrotask(() {
+        if (next.mounted && _holder == next) next._open();
+      });
+    }
+  }
+
+  /// Passa a camera para esta instancia, desligando a que estava ligada.
+  void _take() {
+    final previous = _holder;
+    if (previous == this) return;
+    _holder = this;
+    previous?._open();
+    _open();
+  }
+
   bool get _zoomable => widget.zoomable ?? false;
 
   static SgCameraCaptureResolution _resolutionOf(SgCameraCapture w) =>
@@ -294,12 +335,22 @@ class _SgCameraCaptureState extends State<SgCameraCapture>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final visible = TickerMode.of(context);
+    if (visible == _visible) return;
+    _visible = visible;
+    _syncSlot();
     _open();
   }
 
   @override
   void didUpdateWidget(SgCameraCapture old) {
     super.didUpdateWidget(old);
+    if ((old.enabled ?? true) != (widget.enabled ?? true)) _syncSlot();
     if (old.facing != widget.facing && widget.facing != null) {
       _facing = widget.facing!;
       _open();
@@ -336,6 +387,7 @@ class _SgCameraCaptureState extends State<SgCameraCapture>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _release();
+    _leaveSlot();
     super.dispose();
   }
 
@@ -343,19 +395,27 @@ class _SgCameraCaptureState extends State<SgCameraCapture>
     _generation++;
     final s = _session;
     _session = null;
-    if (s != null) unawaited(s.dispose());
+    if (s == null) return;
+    late final Future<void> closing;
+    closing = s.dispose().catchError((Object _) {}).whenComplete(() {
+      if (identical(_closing, closing)) _closing = null;
+    });
+    _closing = closing;
   }
 
   Future<void> _open() async {
     _release();
     _zoom = sgCameraMinZoom;
-    if (!(widget.enabled ?? true)) {
+    if (!(widget.enabled ?? true) || _holder != this) {
       if (mounted) setState(() => _status = _Status.starting);
       return;
     }
     final generation = _generation;
     if (mounted) setState(() => _status = _Status.starting);
     try {
+      final closing = _closing;
+      if (closing != null) await closing;
+      if (generation != _generation) return;
       final cameras = await widget.backend.list();
       if (generation != _generation) return;
       if (cameras.isEmpty) return _fail(SgCameraError.noCamera);
@@ -497,7 +557,17 @@ class _SgCameraCaptureState extends State<SgCameraCapture>
                             oval: guide == SgCameraCaptureGuide.oval,
                           ),
                         ),
-                      if (_status == _Status.starting && !disabled)
+                      if (_waiting)
+                        Center(
+                          child: SgButton(
+                            key: ValueKey('sg-camera-activate-${widget.id}'),
+                            label: Text(
+                              t(i18n, 'components.inputs.camera.activate'),
+                            ),
+                            onClick: _take,
+                          ),
+                        ),
+                      if (_status == _Status.starting && !disabled && !_waiting)
                         Center(
                           child: Text(
                             t(i18n, 'components.inputs.camera.starting'),
@@ -581,7 +651,7 @@ class _SgCameraCaptureState extends State<SgCameraCapture>
                 key: ValueKey('sg-camera-switch-${widget.id}'),
                 label: Text(t(i18n, 'components.inputs.camera.switch')),
                 appearance: SgAppearance.outline,
-                enabled: !disabled,
+                enabled: !disabled && !_waiting,
                 onClick: _switch,
               ),
           ],

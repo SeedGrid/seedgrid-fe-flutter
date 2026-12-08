@@ -342,6 +342,65 @@ void main() {
       expect(find.byType(Slider), findsNothing);
     });
 
+    testWidgets('varias cameras: so uma liga e o botao passa a vez', (t) async {
+      final backend = _FakeBackend();
+      Widget page(List<String> ids) => host(
+        Column(
+          children: [
+            for (final id in ids)
+              SgCameraCapture(
+                key: ValueKey(id),
+                id: id,
+                previewHeight: 100,
+                backend: backend,
+              ),
+          ],
+        ),
+      );
+      Finder activate(String id) =>
+          find.byKey(ValueKey('sg-camera-activate-$id'));
+      await t.pumpWidget(page(['a', 'b']));
+      await settle(t);
+      expect(backend.sessions, hasLength(1));
+      expect(activate('a'), findsNothing);
+      expect(activate('b'), findsOneWidget);
+      await t.tap(activate('b'));
+      await settle(t);
+      expect(backend.sessions, hasLength(2));
+      expect(activate('a'), findsOneWidget);
+      expect(activate('b'), findsNothing);
+      // A que estava com a camera sai da tela: a que esperava liga sozinha.
+      await t.pumpWidget(page(['a']));
+      await settle(t);
+      expect(backend.sessions, hasLength(3));
+      expect(activate('a'), findsNothing);
+    });
+
+    testWidgets('camera coberta (TickerMode desligado) cede a vez', (t) async {
+      final backend = _FakeBackend();
+      Widget page({required bool first}) => host(
+        Column(
+          children: [
+            TickerMode(
+              enabled: first,
+              child: SgCameraCapture(
+                id: 'a',
+                previewHeight: 100,
+                backend: backend,
+              ),
+            ),
+            SgCameraCapture(id: 'b', previewHeight: 100, backend: backend),
+          ],
+        ),
+      );
+      await t.pumpWidget(page(first: true));
+      await settle(t);
+      await t.pumpWidget(page(first: false));
+      await settle(t);
+      expect(backend.sessions, hasLength(2));
+      expect(find.byKey(const ValueKey('sg-camera-activate-b')), findsNothing);
+    });
+
     testWidgets('sem zoomable nao ha slider', (t) async {
       await t.pumpWidget(
         host(SgCameraCapture(id: 'cam', backend: _FakeBackend(maxZoom: 4))),

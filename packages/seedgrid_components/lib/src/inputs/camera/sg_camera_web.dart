@@ -69,11 +69,9 @@ class _WebCameraBackend implements SgCameraBackend {
       ..setProperty('pointer-events', 'none');
     final viewType = 'sg-camera-capture-${_viewCounter++}';
     ui_web.platformViewRegistry.registerViewFactory(viewType, (int _) => frame);
-    try {
-      await video.play().toDart;
-    } catch (_) {
-      // Reproduzir pode ser adiado pelo navegador; o autoplay assume quando liberar.
-    }
+    // Sem esperar: com a camera ocupada o play() nunca resolve, e o componente ficava em "iniciando" para
+    // sempre, com os botoes desabilitados. Se for adiado, o autoplay assume quando o navegador liberar.
+    unawaited(video.play().toDart.then((_) {}, onError: (Object _) {}));
     return _WebSession(stream, video, viewType, mirrored);
   }
 }
