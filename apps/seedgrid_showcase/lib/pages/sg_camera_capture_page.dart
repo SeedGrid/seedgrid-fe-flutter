@@ -169,7 +169,7 @@ class _SgCameraCapturePageState extends State<SgCameraCapturePage> {
                       ? const SizedBox()
                       : Padding(
                           padding: const EdgeInsets.only(top: 8),
-                          child: Image.memory(zoomed, width: 160),
+                          child: Image.memory(zoomed, width: 320),
                         ),
                 ),
               ],
