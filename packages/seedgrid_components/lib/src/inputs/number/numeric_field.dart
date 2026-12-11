@@ -24,6 +24,7 @@ class NumericFieldConfig {
     required this.decimals,
     required this.decimalSep,
     required this.groupSep,
+    this.localeGroupSep,
     required this.allowNegative,
     required this.emptyIsNull,
     this.labelText,
@@ -67,6 +68,10 @@ class NumericFieldConfig {
   final int decimals;
   final String decimalSep;
   final String groupSep;
+
+  /// Separador de milhar do idioma, mesmo com o agrupamento desligado (`groupSep` vazio); usado so para
+  /// ler texto colado ou trocado por inteiro. `null` = [groupSep].
+  final String? localeGroupSep;
   final bool allowNegative;
   final bool emptyIsNull;
   final String? labelText;
@@ -217,8 +222,32 @@ class NumericFieldState extends State<NumericField>
               ? _integralToString(raw)
               : '$raw');
     if (s.isEmpty && c.emptyIsNull) return null;
+    // Valor canonico (initialValue/value/formulario): o ponto e sempre decimal e nao ha milhar; nunca a
+    // regra do idioma do texto colado (P233.F2.T3).
     return normalizeState(s, c.decimals, c.allowNegative);
   }
+
+  /// Texto colado, autopreenchido ou trocado por inteiro: lido no idioma do campo (P233.F2.T3).
+  SgNumberState _fromText(String text) => normalizeTextInLocale(
+    text,
+    c.decimals,
+    c.allowNegative,
+    decimalSep: c.decimalSep,
+    groupSep: c.localeGroupSep ?? c.groupSep,
+  );
+
+  /// Edicao de 1 caractere sobre o texto exibido, fora da tecla no fim: lida estritamente pelo idioma (P233.D4).
+  /// Com `emptyValueIsNull`, texto sem nenhum digito vira vazio (`null`), como no React.
+  SgNumberState? _fromEdit(String text) =>
+      c.emptyIsNull && !RegExp(r'[0-9]').hasMatch(text)
+      ? null
+      : normalizeTextStrictInLocale(
+          text,
+          c.decimals,
+          c.allowNegative,
+          decimalSep: c.decimalSep,
+          groupSep: c.localeGroupSep ?? c.groupSep,
+        );
 
   void _applyExternal(Object? raw) {
     // React: o efeito so reroda quando o valor externo muda; o eco do que o proprio campo emitiu
@@ -692,10 +721,10 @@ class _NumberFormatter extends TextInputFormatter {
     SgNumberState? next;
     if (inserted.length > 1 && removed > 0) {
       // troca do texto inteiro (autopreenchimento, enterText): `handleChange` do React
-      next = normalizeState(n, c.decimals, c.allowNegative);
+      next = owner._fromText(n);
     } else if (inserted.length > 1) {
       // colar: `handlePaste` do React troca o estado pelo texto colado
-      next = normalizeState(inserted, c.decimals, c.allowNegative);
+      next = owner._fromText(inserted);
     } else {
       final key = inserted.isEmpty ? 'Backspace' : inserted;
       // Tudo selecionado (Ctrl+A) e uma tecla: substitui o valor inteiro, como num campo de texto.
@@ -716,6 +745,41 @@ class _NumberFormatter extends TextInputFormatter {
           next = r.changed ? r.state : SgNumberState.zero;
         } else {
           return _atEnd(o);
+        }
+      } else if (!(s == 0 &&
+          // O caret desfaz a ambiguidade ("12,30" -> "12,300" pode ser "0" no fim ou no meio): so e tecla
+          // no fim se o caret esta no fim (ou nao se sabe), como o `detectNumberTextEdit` do React (P233.D4).
+          (!newValue.selection.isValid ||
+              newValue.selection.extentOffset == n.length) &&
+          ((inserted.length == 1 && removed == 0) ||
+              (inserted.isEmpty && removed == 1)))) {
+        // O caret fica sempre no fim: uma tecla so insere 1 caractere no fim, e apagar so tira o ultimo.
+        // Qualquer outra diferenca de no maximo 1 caractere inserido (ex.: apagar o `2` de "1.234", digitar
+        // no meio, "2,50" -> "2,7") e edicao sobre o texto exibido: lida estritamente pelo idioma, o milhar
+        // do idioma sempre some e o decimal do idioma e sempre decimal (P233.D4). A troca do texto inteiro
+        // e o colar (mais de 1 caractere) ficam acima, pela regra dos grupos de 3 (P233.F2.T2/T3).
+        if (inserted == '_') {
+          // "_" no meio ou sobre um trecho (decisao do dono, 2026-12-11): troca o sinal pela maquina de teclas,
+          // nao entra no texto e o trecho nao e apagado; allowNegative=false nao faz nada. O "-" no meio segue
+          // a D4 (entra no texto e torna negativo, sem alternar). Igual ao `applyNumberTextEdit` do React.
+          final r = applyKey(
+            owner._state,
+            '_',
+            decimals: c.decimals,
+            allowNegative: c.allowNegative,
+            emptyIsZero: !c.emptyIsNull,
+            decimalSep: c.decimalSep,
+          );
+          if (!r.changed) return _atEnd(owner.display);
+          next = r.state;
+        } else {
+          next = owner._fromEdit(n);
+          // Valor canonico igual ao de antes (tecla nao numerica no meio, apagar o milhar, "0" que nao cabe):
+          // nao grava, nao emite (campo nem formulario) e nao marca interacao, como no React. "-0" != "0".
+          if (stateToValue(next, c.decimals) ==
+              stateToValue(owner._state, c.decimals)) {
+            return _atEnd(owner.display);
+          }
         }
       } else {
         final r = applyKey(

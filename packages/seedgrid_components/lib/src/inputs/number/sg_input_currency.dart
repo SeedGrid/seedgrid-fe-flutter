@@ -228,6 +228,7 @@ class SgInputCurrency extends StatelessWidget implements SgInputCurrencyProps {
         decimals: (decimals ?? meta.minorUnit).toInt(),
         decimalSep: meta.decimalSep,
         groupSep: grouping ? meta.groupSep : '',
+        localeGroupSep: meta.groupSep,
         allowNegative: allowNegative ?? true,
         emptyIsNull: emptyValueIsNull ?? false,
         labelText: labelText ?? label,

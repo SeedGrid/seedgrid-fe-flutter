@@ -82,6 +82,33 @@ void main() {
     });
   });
 
+  group(
+    'SgInputNumber: troca do texto inteiro (P233.F2.T2, regra "tecla so no fim" do React)',
+    () {
+      // O campo mostra `2,50`. A troca do texto inteiro (Ctrl+A + Ctrl+V, autopreenchimento, codigo) nao e uma
+      // tecla, mesmo quando o texto novo coincide com o fim (ou o fim e o comeco) do antigo: vale o texto novo.
+      for (final (caso, novo, esperado, valor) in [
+        ('(1) Ctrl+A + Ctrl+V de "50"', '50', '50,00', 50),
+        ('(2) Ctrl+A + Ctrl+V de "1,50"', '1,50', '1,50', 1.5),
+        ('(3) autopreenchimento "0"', '0', '0,00', 0),
+      ]) {
+        testWidgets('$caso: o campo fica $esperado', (t) async {
+          final out = <num?>[];
+          await t.pumpWidget(
+            host(
+              SgInputNumber(id: 'n', initialValue: '2.5', onChange: out.add),
+            ),
+          );
+          expect(shown(t), '2,50');
+          await t.showKeyboard(field());
+          await t.enterText(field(), novo);
+          expect(shown(t), esperado);
+          expect(out.last, valor);
+        });
+      }
+    },
+  );
+
   group('estado numerico (funcoes puras portadas do React)', () {
     test(
       'normalizeState: ultimo separador vale, lixo some, decimais cortados',

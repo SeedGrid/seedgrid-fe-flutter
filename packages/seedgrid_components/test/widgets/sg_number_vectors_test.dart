@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:seedgrid_components/seedgrid_components.dart';
 import 'package:seedgrid_components/src/inputs/number/numeric_field.dart';
@@ -24,12 +25,16 @@ SgInputCurrencyCurrencyDisplay? _display(Object? v) =>
 Widget buildScenario(Map<String, dynamic> s, List<num?> emitted) {
   final p = (s['props'] as Map<String, dynamic>);
   final initial = (p['inputProps'] as Map<String, dynamic>?)?['value'];
+  // inputProps.defaultValue do React = initialValue do Flutter (P233).
+  final initialValue =
+      (p['inputProps'] as Map<String, dynamic>?)?['defaultValue'];
   if (s['component'] == 'number') {
     return SgInputNumber(
       id: 'x',
       decimals: p['decimals'] as int?,
       allowNegative: p['allowNegative'] as bool?,
       emptyValueIsNull: p['emptyValueIsNull'] as bool?,
+      initialValue: initialValue,
       value: initial,
       onChange: emitted.add,
     );
@@ -52,9 +57,70 @@ Widget buildScenario(Map<String, dynamic> s, List<num?> emitted) {
     suffixText: p['suffixText'] as String?,
     emptyValueIsNull: p['emptyValueIsNull'] as bool?,
     allowNegative: p['allowNegative'] as bool?,
+    initialValue: initialValue,
     value: initial,
     onChange: emitted.add,
   );
+}
+
+/// Posicao do gerador ({edit: {start, end}}): ausente = fim do texto; negativa conta do fim (como slice do JS).
+int _pos(Object? p, int len) {
+  if (p == null) return len;
+  final n = p as int;
+  return n < 0 ? (len + n).clamp(0, len) : n.clamp(0, len);
+}
+
+/// Texto e caret que a tecla fisica produz com o caret no meio ou um trecho selecionado (P233.D4), como o
+/// `textAfterKey` do React. No Flutter o teclado fisico chega ao campo como a mesma troca de texto.
+TextEditingValue? _keyOverSelection(String text, List sel, String key) {
+  final start = (sel[0] as int).clamp(0, text.length);
+  final end = (sel[1] as int).clamp(start, text.length);
+  if (key == 'Backspace' || key == 'Delete') {
+    if (start != end) {
+      return TextEditingValue(
+        text: text.substring(0, start) + text.substring(end),
+        selection: TextSelection.collapsed(offset: start),
+      );
+    }
+    if (key == 'Backspace') {
+      if (start == 0) return null;
+      return TextEditingValue(
+        text: text.substring(0, start - 1) + text.substring(start),
+        selection: TextSelection.collapsed(offset: start - 1),
+      );
+    }
+    if (start >= text.length) return null;
+    return TextEditingValue(
+      text: text.substring(0, start) + text.substring(start + 1),
+      selection: TextSelection.collapsed(offset: start),
+    );
+  }
+  return TextEditingValue(
+    text: text.substring(0, start) + key + text.substring(end),
+    selection: TextSelection.collapsed(offset: start + key.length),
+  );
+}
+
+/// Poe o caret/selecao [sel] sem mudar o texto e manda a tecla fisica [key] (Backspace ou Delete).
+Future<void> _realKeyAt(
+  WidgetTester t,
+  String text,
+  List sel,
+  String key,
+) async {
+  final start = (sel[0] as int).clamp(0, text.length);
+  final end = (sel[1] as int).clamp(start, text.length);
+  t.testTextInput.updateEditingValue(
+    TextEditingValue(
+      text: text,
+      selection: TextSelection(baseOffset: start, extentOffset: end),
+    ),
+  );
+  await t.pump();
+  await t.sendKeyEvent(
+    key == 'Delete' ? LogicalKeyboardKey.delete : LogicalKeyboardKey.backspace,
+  );
+  await t.pump();
 }
 
 void main() {
@@ -129,10 +195,51 @@ void main() {
           final rec = recorded[i + 1];
           if (!comparable(a)) continue;
           final before = emitted.length;
-          if (a['key'] != null) {
+          if (a['key'] != null && a['select'] != null) {
+            // P233.D4: teclado fisico com o caret no meio ou trecho selecionado.
+            final v = _keyOverSelection(
+              shown(),
+              a['select'] as List,
+              a['key'] as String,
+            );
+            if (v != null) {
+              t.testTextInput.updateEditingValue(v);
+              await t.pump();
+            } else {
+              // A tecla nao edita nada no cursor (Backspace na posicao 0, Delete no fim): poe o caret e manda a
+              // tecla fisica de verdade; o Flutter nao muda o texto e o campo nao pode emitir nada.
+              await _realKeyAt(
+                t,
+                shown(),
+                a['select'] as List,
+                a['key'] as String,
+              );
+            }
+          } else if (a['edit'] != null) {
+            // P233: teclado virtual/IME, o trecho [start, end) vira insert, caret depois da edicao.
+            final e = a['edit'] as Map<String, dynamic>;
+            final cur = shown();
+            final start = _pos(e['start'], cur.length);
+            final end = _pos(e['end'], cur.length).clamp(start, cur.length);
+            final insert = e['insert'] as String;
+            t.testTextInput.updateEditingValue(
+              TextEditingValue(
+                text: cur.substring(0, start) + insert + cur.substring(end),
+                selection: TextSelection.collapsed(
+                  offset: start + insert.length,
+                ),
+              ),
+            );
+            await t.pump();
+          } else if (a['key'] != null) {
             final k = a['key'] as String;
             final cur = shown();
-            if (k == 'Backspace' || k == 'Delete') {
+            if (k == 'Delete') {
+              // Delete com o caret no fim (onde o campo sempre o deixa): nao e Backspace. Campo nao vazio: a tecla
+              // fisica nao apaga nada. Campo vazio: no React segue para a maquina de teclas, que so troca para zero
+              // com emptyValue=zero (e nesse caso o campo nunca fica vazio).
+              await _realKeyAt(t, cur, [cur.length, cur.length], k);
+            } else if (k == 'Backspace') {
               if (cur.isEmpty) {
                 // React com campo vazio: so troca para zero se emptyValue=zero (campo nunca fica vazio nesse caso)
               } else {

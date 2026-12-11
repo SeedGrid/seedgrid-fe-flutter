@@ -89,6 +89,68 @@ SgNumberState normalizeState(String? raw, int decimals, bool allowNegative) {
   );
 }
 
+/// Texto colado, autopreenchido ou trocado por inteiro, lido no idioma do campo (P233.F2.T3):
+/// - com `.` e `,`, o ultimo e o decimal;
+/// - so com o separador decimal do idioma ([decimalSep]), ele e o decimal (ultima ocorrencia);
+/// - so com o separador de milhar do idioma ([groupSep]): e milhar quando todo grupo depois da primeira
+///   ocorrencia tem exatamente 3 digitos; senao e decimal (ultima ocorrencia).
+/// Ex. em pt-BR: `1.234` = mil duzentos e trinta e quatro; `12.5` = doze e meio. O valor canonico
+/// (initialValue/value/formulario) NAO passa por aqui: vai pelo [normalizeState] (ponto e decimal).
+SgNumberState normalizeTextInLocale(
+  String? raw,
+  int decimals,
+  bool allowNegative, {
+  required String decimalSep,
+  required String groupSep,
+}) {
+  final text = (raw ?? '').replaceAll(_notNumeric, '');
+  final hasDot = text.contains('.');
+  final hasComma = text.contains(',');
+  if (hasDot != hasComma) {
+    final sep = hasDot ? '.' : ',';
+    if (sep != decimalSep && sep == groupSep) {
+      final groups = text.substring(text.indexOf(sep) + 1).split(sep);
+      if (groups.every((g) => g.length == 3)) {
+        return normalizeState(
+          (raw ?? '').replaceAll(sep, ''),
+          decimals,
+          allowNegative,
+        );
+      }
+    }
+  }
+  return normalizeState(raw, decimals, allowNegative);
+}
+
+/// Edicao sobre o texto EXIBIDO pelo proprio campo (1 caractere inserido ou apagado, ou um trecho trocado por
+/// no maximo 1 caractere, fora da tecla no fim), lida ESTRITAMENTE pelo idioma (P233.D4): o separador de
+/// milhar do idioma ([groupSep]) e sempre milhar (some) e o decimal do idioma ([decimalSep]) e sempre o
+/// decimal (vale a ultima ocorrencia); outro separador e ignorado. Ex. em pt-BR: `1.34` (apagou o `2` de
+/// `1.234`) = 134; `1.9234,50` = 19234,50; `2,7` = 2,70.
+SgNumberState normalizeTextStrictInLocale(
+  String? raw,
+  int decimals,
+  bool allowNegative, {
+  required String decimalSep,
+  required String groupSep,
+}) {
+  var text = raw ?? '';
+  final negative = allowNegative && text.contains('-');
+  if (groupSep.isNotEmpty && groupSep != decimalSep) {
+    text = text.replaceAll(groupSep, '');
+  }
+  final b = StringBuffer(negative ? '-' : '');
+  for (var i = 0; i < text.length; i++) {
+    if (decimalSep.isNotEmpty && text.startsWith(decimalSep, i)) {
+      b.write('.');
+      i += decimalSep.length - 1;
+    } else if (RegExp(r'[0-9]').hasMatch(text[i])) {
+      b.write(text[i]);
+    }
+  }
+  return normalizeState(b.toString(), decimals, allowNegative);
+}
+
 /// Equivale a `formatWithGroup` (agrupa de 3 em 3 da direita para a esquerda; [group] vazio = sem).
 String formatWithGroup(String intDigits, String group) {
   final clean = intDigits.replaceFirst(_leadingZeros, '');

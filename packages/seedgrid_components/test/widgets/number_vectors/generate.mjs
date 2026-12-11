@@ -63,7 +63,28 @@ async function run(Comp, props, actions, locale) {
     await act(async () => {
       if (a.key !== undefined) {
         input.focus();
+        // P233.D4: {key, select: [inicio, fim]} = teclado fisico com o caret no meio ou um trecho selecionado.
+        // Sem select, o caret fica no fim (como o campo deixa depois de cada tecla): Delete no fim de um campo
+        // nao vazio nao faz nada; Delete NAO e Backspace (revisao do P233).
+        if (a.select) input.setSelectionRange(a.select[0], a.select[1]);
+        else input.setSelectionRange(input.value.length, input.value.length);
+        input._valueTracker?.setValue?.(input.value);
         input.dispatchEvent(new w.KeyboardEvent("keydown", { key: a.key, bubbles: true, cancelable: true }));
+      } else if (a.edit !== undefined) {
+        // P233: teclado virtual/IME (keydown "Unidentified", o texto ja vem alterado, caret depois da edicao).
+        // {edit: {start, end, insert}}: o trecho [start, end) do texto exibido vira insert; start/end ausentes = fim
+        // do texto, negativos contam do fim (como slice).
+        input.focus();
+        input.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Unidentified", keyCode: 229, bubbles: true, cancelable: true }));
+        const prev = input.value;
+        const pos = (p) => (p === undefined ? prev.length : (p < 0 ? Math.max(0, prev.length + p) : Math.min(p, prev.length)));
+        const start = pos(a.edit.start), end = Math.max(start, pos(a.edit.end));
+        setter.call(input, prev.slice(0, start) + a.edit.insert + prev.slice(end));
+        input._valueTracker?.setValue?.(prev);
+        const caret = start + a.edit.insert.length;
+        input.setSelectionRange(caret, caret);
+        input.dispatchEvent(new w.InputEvent("input", { bubbles: true }));
+        input.dispatchEvent(new w.KeyboardEvent("keyup", { key: "Unidentified", keyCode: 229, bubbles: true }));
       } else if (a.input !== undefined) {
         const prev = input.value;
         setter.call(input, a.input);
@@ -180,6 +201,106 @@ for (const locale of LOCALES) {
 // Defeito do React (nao comparado no Dart): /d/.test(key) vale para teclas como "F1" (tem um digito no nome).
 scenarios.push({ id: "defeito|num|F1", component: "number", locale: "pt-BR", props: {}, actions: K("5", "F1", "F2") });
 scenarios.push({ id: "defeito|cur|F1", component: "currency", locale: "pt-BR", props: { currency: "BRL", locale: "pt-BR" }, actions: K("5", "F1") });
+
+// ---------------------------------------------------------------- P233 (F2.T3 e decisao D4 do dono, 2026-12-10)
+// Matriz {Number, Currency} x {pt-BR, en-US} x {decimals 2, 0}: ler a prop canonica (ponto decimal, sem milhar),
+// colar e autopreencher (regra dos grupos de 3), digitar no fim (teclado fisico e virtual) e editar no meio do
+// texto exibido (leitura estrita pelo idioma). Mesmas tabelas dos testes do React (tests/*-p233.test.mjs).
+const P233_LOCALES = ["pt-BR", "en-US"];
+const p233Comp = {
+  number: () => ({}),
+  currency: (locale) => ({ currency: locale === "pt-BR" ? "BRL" : "USD", locale }),
+};
+const mirror = (loc, s) => (loc === "pt-BR" ? s : s.replace(/\./g, "#").replace(/,/g, ".").replace(/#/g, ","));
+for (const component of ["number", "currency"]) {
+  for (const locale of P233_LOCALES) {
+    const base = p233Comp[component](locale);
+    for (const decimals of [2, 0]) {
+      const tag = `p233|${component}|${locale}|d${decimals}`;
+      // ler a prop canonica (number e string; value e defaultValue)
+      for (const v of [1.234, 1234.5, 0.5, -1234.5]) {
+        for (const raw of [v, String(v)]) {
+          for (const how of ["value", "defaultValue"]) {
+            scenarios.push({ id: `${tag}|ler|${how}=${JSON.stringify(raw)}`, component, locale, props: { ...base, decimals, inputProps: { [how]: raw } }, actions: [] });
+          }
+        }
+      }
+      // colar (evento paste) e autopreencher (troca do texto inteiro)
+      const pastes = ["1.234", "1.234.567", "1.234,50", "12.5", "1234.56", "12,5", "-1.234,50"].map((s) => mirror(locale, s));
+      for (const text of pastes) {
+        scenarios.push({ id: `${tag}|colar=${text}`, component, locale, props: { ...base, decimals }, actions: [{ paste: text }] });
+        scenarios.push({ id: `${tag}|autopreencher=${text}`, component, locale, props: { ...base, decimals }, actions: [{ input: text }] });
+      }
+      // digitar no fim: teclado fisico (key) e virtual (edit no fim)
+      for (const seq of ["1234,5", "1234.5", "1234,5⌫"]) {
+        const keys = [...seq].map((c) => (c === "⌫" ? "Backspace" : c));
+        scenarios.push({ id: `${tag}|digitar=${seq}`, component, locale, props: { ...base, decimals }, actions: K(...keys) });
+        scenarios.push({ id: `${tag}|digitarVirtual=${seq}`, component, locale, props: { ...base, decimals }, actions: keys.map((k) => ({ edit: k === "Backspace" ? { start: -1, insert: "" } : { insert: k } })) });
+      }
+    }
+    // editar no meio (D4): [nome, decimals, inicial, edicao virtual, tecla fisica] sobre o texto exibido.
+    const EDITS = [
+      ["apagar o 2", 0, 1234, { start: 2, end: 3, insert: "" }, { select: [3, 3], key: "Backspace" }],
+      ["apagar o 2 (Delete)", 0, 1234, { start: 2, end: 3, insert: "" }, { select: [2, 2], key: "Delete" }],
+      ["digitar 9 depois do milhar", 2, 1234.5, { start: 2, end: 2, insert: "9" }, { select: [2, 2], key: "9" }],
+      ["selecionar 50 e digitar 7", 2, 2.5, { start: 2, end: 4, insert: "7" }, { select: [2, 4], key: "7" }],
+      ["apagar o milhar", 2, 1234.5, { start: 1, end: 2, insert: "" }, { select: [2, 2], key: "Backspace" }],
+      ["digitar 0 entre o 3 e o 0", 2, 12.3, { start: 4, end: 4, insert: "0" }, { select: [4, 4], key: "0" }],
+      ["menos no meio", 0, 1234, { start: 2, end: 2, insert: "-" }, { select: [2, 2], key: "-" }],
+      ["segundo decimal no meio", 2, 1234.5, { start: 3, end: 3, insert: mirror(locale, ",") }, { select: [3, 3], key: mirror(locale, ",") }],
+    ];
+    for (const [name, decimals, initial, soft, hard] of EDITS) {
+      const tag = `p233|${component}|${locale}|d${decimals}|editar=${name}`;
+      const props = { ...base, decimals, inputProps: { defaultValue: initial } };
+      scenarios.push({ id: `${tag}|virtual`, component, locale, props, actions: [{ edit: soft }] });
+      scenarios.push({ id: `${tag}|teclado`, component, locale, props, actions: [hard] });
+    }
+    // Revisao do P233 (achados do revisor, corrigidos no React): teclas que nao editam nada no cursor e edicao
+    // que nao muda o valor. [nome, decimals, inicial, emptyValueIsNull, acoes].
+    const NOOPS = [
+      ["Backspace na posicao 0", 2, 1234.5, false, [{ select: [0, 0], key: "Backspace" }]],
+      ["Delete no fim", 2, 1234.5, false, [{ key: "Delete" }]],
+      ["Delete no fim (caret explicito)", 0, 1234, false, [{ select: [5, 5], key: "Delete" }]],
+      ["Delete com tudo selecionado", 2, 1234.5, false, [{ select: [0, 99], key: "Delete" }]],
+      ["Delete com tudo selecionado (nulo)", 2, 1234.5, true, [{ select: [0, 99], key: "Delete" }]],
+      ["Delete no campo vazio (nulo)", 2, "", true, [{ key: "Delete" }]],
+    ];
+    for (const [name, decimals, initial, emptyValueIsNull, actions] of NOOPS) {
+      const props = { ...base, decimals, emptyValueIsNull, inputProps: { defaultValue: initial } };
+      scenarios.push({ id: `p233|${component}|${locale}|d${decimals}|tecla=${name}`, component, locale, props, actions });
+    }
+    // Tecla nao numerica no meio (posicao 3, depois de "1.2"): o valor nao muda, nada e emitido.
+    for (const ch of ["a", " ", mirror(locale, ".")]) {
+      const tag = `p233|${component}|${locale}|d2|semEmissao=${JSON.stringify(ch)}`;
+      const props = { ...base, decimals: 2, inputProps: { defaultValue: 1234.5 } };
+      scenarios.push({ id: `${tag}|virtual`, component, locale, props, actions: [{ edit: { start: 3, end: 3, insert: ch } }] });
+      scenarios.push({ id: `${tag}|teclado`, component, locale, props, actions: [{ select: [3, 3], key: ch }] });
+    }
+    // "_" no meio (ou sobre um trecho selecionado que nao e o texto todo) vai para a maquina de teclas e troca o
+    // sinal; nao entra no texto e nao apaga a selecao; allowNegative=false nao faz nada (decisao do dono,
+    // 2026-12-11: "volta a trocar o sinal como antes"). O "-" no meio segue a D4 (entra no texto, torna negativo).
+    for (const initial of [1234.5, -1234.5]) {
+      for (const allowNegative of [true, false]) {
+        const props = { ...base, decimals: 2, allowNegative, inputProps: { defaultValue: initial } };
+        const tag = `p233|${component}|${locale}|d2|sublinhadoNoMeio|inicial=${initial}|neg${allowNegative}`;
+        const at = initial < 0 && allowNegative ? 4 : 3;
+        scenarios.push({ id: `${tag}|virtual`, component, locale, props, actions: [{ edit: { start: at, end: at, insert: "_" } }] });
+        scenarios.push({ id: `${tag}|teclado`, component, locale, props, actions: [{ select: [at, at], key: "_" }] });
+        scenarios.push({ id: `${tag}|duas vezes|teclado`, component, locale, props, actions: [{ select: [at, at], key: "_" }, { select: [at, at], key: "_" }] });
+        scenarios.push({ id: `${tag}|selecao|virtual`, component, locale, props, actions: [{ edit: { start: at - 1, end: at + 2, insert: "_" } }] });
+        scenarios.push({ id: `${tag}|selecao|teclado`, component, locale, props, actions: [{ select: [at - 1, at + 2], key: "_" }] });
+        scenarios.push({ id: `${tag}|menos|teclado`, component, locale, props, actions: [{ select: [at, at], key: "-" }] });
+      }
+    }
+    // -0 e diferente de 0 (comparacao pelo valor canonico): "-" no meio do zero emite.
+    {
+      const props = { ...base, decimals: 2, inputProps: { defaultValue: 0 } };
+      const tag = `p233|${component}|${locale}|d2|menosNoMeioDoZero`;
+      scenarios.push({ id: `${tag}|virtual`, component, locale, props, actions: [{ edit: { start: 1, end: 1, insert: "-" } }] });
+      scenarios.push({ id: `${tag}|teclado`, component, locale, props, actions: [{ select: [1, 1], key: "-" }] });
+    }
+  }
+}
 
 const require = (await import("node:module")).createRequire(import.meta.url);
 process.env.NODE_PATH = path.join(pkg, "node_modules");
